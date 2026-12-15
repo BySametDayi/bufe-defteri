@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>Büfe Defteri</title>
+  <style>
+    :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --green:#059669; --orange:#ea580c; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#f1f5f9; color:var(--ink); font-family:Inter,system-ui,-apple-system,sans-serif; }
+    button,input { font:inherit; }
+    button { cursor:pointer; }
+    .wrap { max-width:680px; margin:auto; padding:12px 12px 40px; }
+    header { position:sticky; top:0; z-index:20; background:white; border-bottom:1px solid var(--line); }
+    .nav { max-width:680px; margin:auto; padding:8px 12px; display:flex; gap:8px; align-items:center; }
+    .nav input { min-width:0; flex:1; height:46px; border:2px solid var(--line); border-radius:14px; padding:8px; font-weight:800; }
+    .iconbtn,.today { height:46px; border:0; border-radius:14px; background:#e2e8f0; font-weight:900; }
+    .iconbtn { width:46px; }
+    .today { background:var(--ink); color:white; padding:0 14px; }
+    .cards { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
+    .card { background:white; border:2px solid var(--line); border-radius:20px; padding:14px; min-width:0; }
+    .card small { display:block; color:var(--muted); font-size:11px; font-weight:900; text-transform:uppercase; }
+    .card strong { display:block; margin-top:4px; font-size:26px; }
+    .card.green { background:var(--green); border-color:var(--green); color:white; }
+    .card.green small { color:#d1fae5; }
+    .month { background:white; border:1px solid var(--line); border-radius:16px; padding:12px 14px; display:flex; justify-content:space-between; font-size:13px; }
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
+    .action { border:0; border-radius:18px; min-height:82px; color:white; font-size:18px; font-weight:900; }
+    .sale { background:#10b981; } .expense { background:#f97316; }
+    .panel { background:white; border:1px solid var(--line); border-radius:20px; overflow:hidden; margin-top:12px; }
+    .panel-head { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; border-bottom:1px solid #f1f5f9; }
+    .panel-head h2 { margin:0; font-size:15px; }
+    .count { background:#e2e8f0; border-radius:999px; padding:5px 9px; font-size:11px; font-weight:900; }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px 14px; border-top:1px solid #f1f5f9; }
+    .row:first-child { border-top:0; }
+    .row-title { font-weight:900; } .row-sub { color:var(--muted); font-size:12px; margin-top:3px; }
+    .row-right { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+    .amount { font-size:17px; font-weight:900; } .plus { color:var(--green); } .minus { color:#dc2626; }
+    .delete { width:38px; height:38px; border:0; border-radius:12px; background:#f1f5f9; color:#64748b; font-weight:900; }
+    .empty { text-align:center; color:#94a3b8; padding:35px 12px; font-weight:700; }
+    .tools { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px; }
+    .tool { border:0; border-radius:14px; min-height:48px; background:#0f172a; color:white; font-weight:900; }
+    .tool.light { background:#e2e8f0; color:#334155; }
+    .tool.blue { background:#2563eb; }
+    .tool.green { background:#059669; }
+    .note { color:var(--muted); font-size:11px; line-height:1.5; padding:0 12px 12px; }
+    .modal { display:none; position:fixed; inset:0; z-index:40; background:rgba(15,23,42,.65); align-items:flex-end; justify-content:center; }
+    .modal.open { display:flex; }
+    .sheet { width:100%; max-width:680px; max-height:92vh; overflow:auto; background:white; border-radius:24px 24px 0 0; padding:16px; }
+    .sheet-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .sheet-head h3 { margin:0; }
+    .close { width:40px; height:40px; border:0; border-radius:50%; background:#e2e8f0; font-weight:900; }
+    .grid3,.grid2 { display:grid; gap:8px; } .grid3 { grid-template-columns:repeat(3,1fr); } .grid2 { grid-template-columns:1fr 1fr; }
+    .choice { min-height:48px; border:2px solid var(--line); border-radius:14px; background:white; font-weight:900; }
+    .choice.active { border-color:#059669; background:#ecfdf5; color:#065f46; }
+    .expense-choice.active { border-color:#ea580c; background:#fff7ed; color:#9a3412; }
+    form { display:grid; gap:10px; margin-top:12px; }
+    label { color:#475569; font-size:12px; font-weight:900; }
+    input[type="number"], input[type="text"] { width:100%; height:56px; border:2px solid var(--line); border-radius:14px; padding:10px 12px; margin-top:5px; color:var(--ink); font-size:20px; font-weight:900; }
+    .save { height:60px; border:0; border-radius:14px; color:white; background:#059669; font-size:20px; font-weight:900; }
+    .save.exp { background:#ea580c; }
+    .toast { display:none; position:fixed; z-index:50; left:50%; bottom:16px; transform:translateX(-50%); max-width:92vw; background:#0f172a; color:white; border-radius:999px; padding:10px 16px; font-size:13px; font-weight:900; text-align:center; }
+    .toast.show { display:block; }
+    @media (min-width:680px) { .modal { align-items:center; padding:16px; } .sheet { border-radius:24px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <button class="iconbtn" id="prev" aria-label="Önceki gün">◀</button>
+      <input id="date" type="date">
+      <button class="iconbtn" id="next" aria-label="Sonraki gün">▶</button>
+      <button class="today" id="today">Bugün</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="cards">
+      <div class="card"><small>Ciro</small><strong id="rev">₺0</strong></div>
+      <div class="card"><small>POS Komisyonu</small><strong id="pos">₺0</strong></div>
+      <div class="card"><small>Masraf / Tüp</small><strong id="exp">₺0</strong></div>
+      <div class="card green"><small>Cebime Kalan Net</small><strong id="net">₺0</strong></div>
+    </section>
+    <section class="month"><span>Bu Ay Ciro: <b id="monthRev">₺0</b></span><span>Bu Ay Net: <b id="monthNet">₺0</b></span></section>
+    <section class="actions">
+      <button class="action sale" id="openSale">➕ SATIŞ GİR</button>
+      <button class="action expense" id="openExpense">🔥 MASRAF / TÜP GİR</button>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2 id="dayTitle">Seçili Günün Kayıtları</h2><span class="count" id="count">0 kayıt</span></div>
+      <div id="rows"></div>
+      <div class="empty" id="empty">Bu gün için henüz kayıt yok.</div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>💾 KAYDET / İNDİR</h2><span class="count">Otomatik Kayıtlı</span></div>
+      <div class="tools">
+        <button class="tool" id="csvDay">📄 Seçili Günü İndir</button>
+        <button class="tool blue" id="csvMonth">📊 Aylık Özet İndir</button>
+        <button class="tool green" id="backup">📦 Tümünü Yedekle</button>
+        <button class="tool light" id="restoreBtn">♻️ Yedeği Geri Yükle</button>
+      </div>
+      <input id="restoreFile" type="file" accept=".json,application/json" hidden>
+      <div class="note">Veriler bu tarayıcının yerel hafızasında saklanır. Kayıp olmaması için haftada bir JSON yedeği alın.</div>
+    </section>
+  </main>
+
+  <div class="modal" id="saleModal">
+    <div class="sheet">
+      <div class="sheet-head"><h3>➕ Satış Gir</h3><button class="close" data-close>✕</button></div>
+      <div class="grid3" id="products">
+        <button class="choice active" data-product="Ekmek">🍞 Ekmek</button>
+        <button class="choice" data-product="Su">💧 Su</button>
+        <button class="choice" data-product="Simit/Poğaça">🥯 Simit/Poğaça</button>
+      </div>
+      <form id="saleForm">
+        <div class="grid3">
+          <label>Alınan Adet<input id="bought" type="number" min="0" step="1" required></label>
+          <label>Satılan Adet<input id="sold" type="number" min="0" step="1" required></label>
+          <label>Kalan / İade<input id="left" type="number" min="0" step="1" value="0"></label>
+        </div>
+        <div class="grid2">
+          <label>Alış Fiyatı (₺)<input id="buyPrice" type="number" min="0" step="0.01" required></label>
+          <label>Satış Fiyatı (₺)<input id="sellPrice" type="number" min="0" step="0.01" required></label>
+        </div>
+        <div class="grid2">
+          <label>Kartla Geçen (₺)<input id="posAmount" type="number" min="0" step="0.01" value="0"></label>
+          <label><span id="feeLabel">POS Komisyonu %</span><input id="feeValue" type="number" min="0" step="0.01" value="2.5"></label>
+        </div>
+        <button class="save" type="submit">KAYDET</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="expenseModal">
+    <div class="sheet">
+      <div class="sheet-head"><h3>🔥 Masraf / Tüp Gir</h3><button class="close" data-close>✕</button></div>
+      <div class="grid2" id="categories">
+        <button class="choice expense-choice active" data-category="Tüp">🔥 Tüp</button>
+        <button class="choice expense-choice" data-category="Elektrik/Su">⚡ Elektrik/Su</button>
+        <button class="choice expense-choice" data-category="Poşet">🛍️ Poşet</button>
+        <button class="choice expense-choice" data-category="Diğer">🧾 Diğer</button>
+      </div>
+      <form id="expenseForm">
+        <label>Tutar (₺)<input id="expenseAmount" type="number" min="0.01" step="0.01" required></label>
+        <label>Not (isteğe bağlı)<input id="expenseNote" type="text"></label>
+        <button class="save exp" type="submit">KAYDET</button>
+      </form>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE='bufe_defteri_gunluk_v1';
+    const PRICES='bufe_defteri_prices_v1';
+    let entries=[], selected=today(), product='Ekmek', category='Tüp';
+
+    function today(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+    function shift(v,n){ const [y,m,d]=v.split('-').map(Number), x=new Date(y,m-1,d+n); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`; }
+    function tl(n){ return '₺'+(Number(n)||0).toLocaleString('tr-TR',{minimumFractionDigits:0,maximumFractionDigits:2}); }
+    function esc(s){ return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    function toast(t){ const e=document.getElementById('toast'); e.textContent=t; e.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('show'),2400); }
+    function persist(){ localStorage.setItem(STORAGE,JSON.stringify(entries)); }
+    function load(){ try{ const v=JSON.parse(localStorage.getItem(STORAGE)||'[]'); entries=Array.isArray(v)?v:[]; }catch{ entries=[]; } }
+    function getPrices(){ try{return JSON.parse(localStorage.getItem(PRICES)||'{}');}catch{return{};} }
+
+    function setDate(v){ if(v){ selected=v; document.getElementById('date').value=v; render(); } }
+    function openModal(id){ document.getElementById(id).classList.add('open'); }
+    function closeModals(){ document.querySelectorAll('.modal').forEach(e=>e.classList.remove('open')); }
+
+    function openSale(){
+      document.getElementById('saleForm').reset();
+      document.getElementById('left').value='0';
+      document.getElementById('posAmount').value='0';
+      document.getElementById('feeValue').value='2.5';
+      selectProduct(product);
+      openModal('saleModal');
+    }
+    function selectProduct(p){
+      product=p;
+      document.querySelectorAll('[data-product]').forEach(b=>b.classList.toggle('active',b.dataset.product===p));
+      const saved=getPrices()[p];
+      if(saved){ document.getElementById('buyPrice').value=saved.buy??''; document.getElementById('sellPrice').value=saved.sell??''; }
+    }
+    function selectCategory(c){ category=c; document.querySelectorAll('[data-category]').forEach(b=>b.classList.toggle('active',b.dataset.category===c)); }
+
+    function submitSale(e){
+      e.preventDefault();
+      const n=id=>Number(document.getElementById(id).value)||0;
+      const bought=n('bought'), sold=n('sold'), left=n('left'), buy=n('buyPrice'), sell=n('sellPrice');
+      const pos=n('posAmount'), fee=n('feeValue');
+      const revenue=sold*sell, cost=bought*buy, posFee=pos*(fee/100), net=revenue-cost-posFee;
+      const prices=getPrices();
+      prices[product]={buy:n('buyPrice'),sell:n('sellPrice')};
+      localStorage.setItem(PRICES,JSON.stringify(prices));
+      entries.unshift({id:'s_'+Date.now()+'_'+Math.random().toString(36).slice(2),type:'sale',date:selected,ts:Date.now(),product,bought,sold,leftover:left,buyPrice:buy,sellPrice:sell,revenue,cost,posFee,net});
+      persist(); closeModals(); render(); toast('Satış kaydedildi');
+    }
+    function submitExpense(e){
+      e.preventDefault(); const amount=Number(document.getElementById('expenseAmount').value)||0;
+      if(amount<=0)return;
+      const note=document.getElementById('expenseNote').value.trim();
+      entries.unshift({id:'e_'+Date.now()+'_'+Math.random().toString(36).slice(2),type:'expense',date:selected,ts:Date.now(),category,note,amount,net:-amount});
+      persist(); closeModals(); render(); toast('Masraf kaydedildi');
+    }
+    function deleteEntry(id){ entries=entries.filter(x=>x.id!==id); persist(); render(); toast('Kayıt silindi'); }
+
+    function render(){
+      const day=entries.filter(x=>x.date===selected).sort((a,b)=>(b.ts||0)-(a.ts||0));
+      let rev=0,pos=0,exp=0,net=0;
+      day.forEach(x=>{ if(x.type==='sale'){rev+=x.revenue||0;pos+=x.posFee||0;net+=x.net||0;}else{exp+=x.amount||0;net-=x.amount||0;} });
+      document.getElementById('rev').textContent=tl(rev); document.getElementById('pos').textContent=tl(pos); document.getElementById('exp').textContent=tl(exp); document.getElementById('net').textContent=tl(net);
+      const prefix=selected.slice(0,7); let mr=0,mn=0;
+      entries.filter(x=>(x.date||'').slice(0,7)===prefix).forEach(x=>{if(x.type==='sale'){mr+=x.revenue||0;mn+=x.net||0}else mn-=x.amount||0});
+      document.getElementById('monthRev').textContent=tl(mr); document.getElementById('monthNet').textContent=tl(mn);
+      document.getElementById('dayTitle').textContent=selected===today()?'Bugünün Kayıtları':selected+' Kayıtları';
+      document.getElementById('count').textContent=day.length+' kayıt';
+      document.getElementById('empty').style.display=day.length?'none':'block';
+      document.getElementById('rows').innerHTML=day.map(x=>{
+        const sale=x.type==='sale'; const title=sale?x.product:x.category;
+        const sub=sale?`Alınan ${x.bought||0} • Satılan ${x.sold||0} • Kalan ${x.leftover||0}${x.posFee>0?' • POS -'+tl(x.posFee):''}`:(x.note||'Masraf');
+        const value=sale?(x.net||0):-(x.amount||0), cls=value>=0?'plus':'minus';
+        return `<div class="row"><div><div class="row-title">${esc(title)}</div><div class="row-sub">${esc(sub)}</div></div><div class="row-right"><span class="amount ${cls}">${value>=0?'+':''}${tl(value)}</span><button class="delete" onclick="deleteEntry('${esc(x.id)}')" aria-label="Sil">✕</button></div></div>`;
+      }).join('');
+    }
+
+    function download(content,name,type){ const b=new Blob(['\ufeff'+content],{type}); const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000); }
+    function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"';}
+    function csvDay(){
+      const h=['Tarih','Tür','Ürün/Kategori','Alınan','Satılan','Kalan','Ciro','Maliyet','POS Komisyonu','Masraf','Not','Net'];
+      const r=entries.filter(x=>x.date===selected).map(x=>x.type==='sale'?[x.date,'Satış',x.product,x.bought,x.sold,x.leftover||0,x.revenue,x.cost,x.posFee||0,0,'',x.net]:[x.date,'Masraf',x.category,'','','',0,0,0,x.amount,x.note||'',-x.amount]);
+      download([h,...r].map(a=>a.map(csvCell).join(';')).join('\n'),`bufe-defteri-${selected}.csv`,'text/csv;charset=utf-8');
+    }
+    function csvMonth(){
+      const prefix=selected.slice(0,7), map=new Map();
+      entries.filter(x=>(x.date||'').slice(0,7)===prefix).forEach(x=>{const d=map.get(x.date)||{date:x.date,revenue:0,pos:0,exp:0,net:0,count:0};d.count++;if(x.type==='sale'){d.revenue+=x.revenue||0;d.pos+=x.posFee||0;d.net+=x.net||0}else{d.exp+=x.amount||0;d.net-=x.amount||0}map.set(x.date,d)});
+      const h=['Tarih','Ciro','POS Komisyonu','Masraf','Net','Kayıt Sayısı'],r=[...map.values()].sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,x.revenue,x.pos,x.exp,x.net,x.count]);
+      download([h,...r].map(a=>a.map(csvCell).join(';')).join('\n'),`bufe-defteri-${prefix}-ozet.csv`,'text/csv;charset=utf-8');
+    }
+    function backup(){download(JSON.stringify({version:1,exportedAt:new Date().toISOString(),entries,prices:getPrices()},null,2),`bufe-defteri-yedek-${today()}.json`,'application/json');toast('Yedek indirildi');}
+    function validEntry(x){if(!x||typeof x.id!=='string'||typeof x.date!=='string')return false;if(!x.date.match(/^\d{4}-\d{2}-\d{2}$/))return false;return x.type==='sale'||x.type==='expense';}
+    async function restore(e){const f=e.target.files[0];if(!f)return;try{const data=JSON.parse((await f.text()).replace(/^\ufeff/,''));const incoming=Array.isArray(data)?data:data.entries;if(!Array.isArray(incoming)||!incoming.every(validEntry))throw Error();const ids=new Set(entries.map(x=>x.id));const added=incoming.filter(x=>!ids.has(x.id));entries=[...entries,...added];persist();if(!Array.isArray(data)&&data.prices)localStorage.setItem(PRICES,JSON.stringify({...getPrices(),...data.prices}));render();toast(added.length+' yeni kayıt yüklendi');}catch{toast('Yedek dosyası geçersiz');}e.target.value='';}
+
+    document.getElementById('prev').onclick=()=>setDate(shift(selected,-1));
+    document.getElementById('next').onclick=()=>setDate(shift(selected,1));
+    document.getElementById('today').onclick=()=>setDate(today());
+    document.getElementById('date').onchange=e=>setDate(e.target.value);
+    document.getElementById('openSale').onclick=openSale;
+    document.getElementById('openExpense').onclick=()=>{document.getElementById('expenseForm').reset();selectCategory(category);openModal('expenseModal')};
+    document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModals);
+    document.querySelectorAll('[data-product]').forEach(b=>b.onclick=()=>selectProduct(b.dataset.product));
+    document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>selectCategory(b.dataset.category));
+    document.getElementById('saleForm').onsubmit=submitSale;
+    document.getElementById('expenseForm').onsubmit=submitExpense;
+    document.getElementById('bought').oninput=e=>{const left=document.getElementById('left');left.value='0';document.getElementById('sold').value=e.target.value;};
+    document.getElementById('left').oninput=e=>{const b=Number(document.getElementById('bought').value)||0,l=Number(e.target.value)||0;document.getElementById('sold').value=Math.max(0,b-l);};
+    document.getElementById('csvDay').onclick=csvDay; document.getElementById('csvMonth').onclick=csvMonth; document.getElementById('backup').onclick=backup;
+    document.getElementById('restoreBtn').onclick=()=>document.getElementById('restoreFile').click(); document.getElementById('restoreFile').onchange=restore;
+
+    load(); document.getElementById('date').value=selected; render();
+  </script>
+</body>
+</html>
